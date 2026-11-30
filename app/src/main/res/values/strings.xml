@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">FloraCek</string>
+    <string name="sign_in_title">FloraCek</string>
+    <string name="sign_in_subtitle">Kontrol Pengecekan Tanaman &amp; Produktivitas Lapangan Real-Time</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="nav_field">Lapangan</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_analytics">Analitik</string>
+    <string name="nav_admin">Admin</string>
+    <string name="sync_online">Online · Tersinkron</string>
+    <string name="sync_offline">Mode Offline · Auto-Sinkron Siap</string>
+    <string name="sync_pending">Menunggu Sinkron (%1$d)</string>
+    <string name="notif_channel_name">Pengingat Perawatan Tanaman</string>
+    <string name="notif_channel_desc">Notifikasi otomatis ketika jadwal pengecekan tanaman terlewat</string>
+    <string name="error_generic">Terjadi kesalahan. Silakan coba lagi.</string>
+</resources>

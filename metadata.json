@@ -1,0 +1,6 @@
+{
+  "name": "FloraCek",
+  "description": "Aplikasi kontrol pengecekan tanaman dengan sistem checklist, scan barcode, dashboard admin real-time, analitik produktivitas harian, notifikasi jadwal perawatan, dan sinkronisasi offline otomatis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

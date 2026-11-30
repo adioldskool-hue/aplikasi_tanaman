@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Employee or admin profile with productivity metrics",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Employee display name" },
+        "role": { "type": "string", "enum": ["staff", "admin"], "description": "Access role" },
+        "zone": { "type": "string", "description": "Primary greenhouse zone" },
+        "totalChecks": { "type": "integer", "description": "Total completed plant inspections" },
+        "onTimeChecks": { "type": "integer", "description": "On-time inspections completed" },
+        "overdueChecks": { "type": "integer", "description": "Inspections completed while overdue" },
+        "lastActiveAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last inspection" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update" }
+      },
+      "required": ["userId", "displayName", "role", "zone", "totalChecks", "onTimeChecks", "overdueChecks", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit admin role grant document",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Granted admin UID" },
+        "grantedBy": { "type": "string", "description": "Granting admin UID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of grant" }
+      },
+      "required": ["userId", "grantedBy", "createdAt"]
+    },
+    "Plant": {
+      "title": "Plant",
+      "description": "Monitored plant with barcode, care schedule, and checklist template",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Creator UID" },
+        "assignedUserId": { "type": "string", "description": "Assigned field employee UID" },
+        "assignedUserName": { "type": "string", "description": "Assigned field employee name" },
+        "barcode": { "type": "string", "description": "Plant barcode or QR identifier" },
+        "name": { "type": "string", "description": "Plant label or common name" },
+        "species": { "type": "string", "description": "Botanical species" },
+        "zone": { "type": "string", "description": "Greenhouse zone or block" },
+        "careIntervalHours": { "type": "integer", "description": "Care cadence in hours" },
+        "checklistTemplates": { "type": "array", "description": "Checklist steps required for this plant" },
+        "nextDueAtEpochMs": { "type": "integer", "description": "Next scheduled care timestamp in epoch ms" },
+        "status": { "type": "string", "enum": ["HEALTHY", "NEEDS_CARE", "OVERDUE"], "description": "Current care status" },
+        "lastCheckedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last inspection" },
+        "lastCheckedByUid": { "type": "string", "description": "Last inspector UID" },
+        "lastCheckedByName": { "type": "string", "description": "Last inspector name" },
+        "notes": { "type": "string", "description": "Care notes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update" }
+      },
+      "required": ["ownerId", "assignedUserId", "assignedUserName", "barcode", "name", "species", "zone", "careIntervalHours", "checklistTemplates", "nextDueAtEpochMs", "status", "createdAt", "updatedAt"]
+    },
+    "CheckLog": {
+      "title": "CheckLog",
+      "description": "Completed plant checklist inspection record",
+      "type": "object",
+      "properties": {
+        "plantId": { "type": "string", "description": "Referenced plant document ID" },
+        "plantName": { "type": "string", "description": "Plant name snapshot" },
+        "plantBarcode": { "type": "string", "description": "Scanned barcode snapshot" },
+        "plantZone": { "type": "string", "description": "Greenhouse zone snapshot" },
+        "employeeId": { "type": "string", "description": "Inspector employee UID" },
+        "employeeName": { "type": "string", "description": "Inspector employee name" },
+        "completedTasks": { "type": "array", "description": "Completed checklist task labels" },
+        "totalTasksCount": { "type": "integer", "description": "Total tasks in checklist" },
+        "completedTasksCount": { "type": "integer", "description": "Number of completed tasks" },
+        "conditionStatus": { "type": "string", "enum": ["HEALTHY", "NEEDS_ATTENTION", "CRITICAL"], "description": "Observed plant health" },
+        "wasOverdue": { "type": "boolean", "description": "Whether care schedule was overdue at check time" },
+        "notes": { "type": "string", "description": "Inspector field notes" },
+        "checkedAtEpochMs": { "type": "integer", "description": "Client capture timestamp in epoch ms for offline ordering" },
+        "dayKey": { "type": "string", "description": "YYYY-MM-DD local date key for daily analytics" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of log commit" }
+      },
+      "required": ["plantId", "plantName", "plantBarcode", "plantZone", "employeeId", "employeeName", "completedTasks", "totalTasksCount", "completedTasksCount", "conditionStatus", "wasOverdue", "checkedAtEpochMs", "dayKey", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Employee and admin profile records"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role grants"
+    },
+    "/plants/{plantId}": {
+      "schema": { "$ref": "#/entities/Plant" },
+      "description": "Plants registered with barcodes and care checklists"
+    },
+    "/check_logs/{logId}": {
+      "schema": { "$ref": "#/entities/CheckLog" },
+      "description": "Barcode-verified plant inspection logs"
+    }
+  }
+}

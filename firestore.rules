@@ -1,0 +1,195 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'adioldskool@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdminRecord(data, adminId) {
+      return data.userId is string && data.userId == adminId &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.role in ['staff', 'admin'] &&
+             data.zone is string && data.zone.size() <= 60 &&
+             data.totalChecks is int && data.totalChecks >= 0 &&
+             data.onTimeChecks is int && data.onTimeChecks >= 0 &&
+             data.overdueChecks is int && data.overdueChecks >= 0 &&
+             (!('lastActiveAt' in data) || (data.lastActiveAt is timestamp && data.lastActiveAt <= request.time)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlant(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.assignedUserId is string && data.assignedUserId.size() >= 1 && data.assignedUserId.size() <= 128 &&
+             data.assignedUserName is string && data.assignedUserName.size() >= 1 && data.assignedUserName.size() <= 80 &&
+             data.barcode is string && data.barcode.size() >= 1 && data.barcode.size() <= 64 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.species is string && data.species.size() <= 100 &&
+             data.zone is string && data.zone.size() >= 1 && data.zone.size() <= 60 &&
+             data.careIntervalHours is int && data.careIntervalHours >= 1 && data.careIntervalHours <= 720 &&
+             data.checklistTemplates is list && data.checklistTemplates.size() >= 1 && data.checklistTemplates.size() <= 15 &&
+             data.checklistTemplates[0] is string &&
+             data.nextDueAtEpochMs is int && data.nextDueAtEpochMs >= 0 &&
+             data.status in ['HEALTHY', 'NEEDS_CARE', 'OVERDUE'] &&
+             (!('lastCheckedAt' in data) || (data.lastCheckedAt is timestamp && data.lastCheckedAt <= request.time)) &&
+             (!('lastCheckedByUid' in data) || (data.lastCheckedByUid is string && data.lastCheckedByUid.size() <= 128)) &&
+             (!('lastCheckedByName' in data) || (data.lastCheckedByName is string && data.lastCheckedByName.size() <= 80)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCheckLog(data) {
+      return data.plantId is string && isValidId(data.plantId) &&
+             data.plantName is string && data.plantName.size() >= 1 && data.plantName.size() <= 100 &&
+             data.plantBarcode is string && data.plantBarcode.size() >= 1 && data.plantBarcode.size() <= 64 &&
+             data.plantZone is string && data.plantZone.size() >= 1 && data.plantZone.size() <= 60 &&
+             data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 128 &&
+             data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 80 &&
+             data.completedTasks is list && data.completedTasks.size() <= 15 &&
+             (data.completedTasks.size() == 0 || data.completedTasks[0] is string) &&
+             data.totalTasksCount is int && data.totalTasksCount >= 1 && data.totalTasksCount <= 15 &&
+             data.completedTasksCount is int && data.completedTasksCount >= 0 && data.completedTasksCount <= data.totalTasksCount &&
+             data.conditionStatus in ['HEALTHY', 'NEEDS_ATTENTION', 'CRITICAL'] &&
+             data.wasOverdue is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.checkedAtEpochMs is int && data.checkedAtEpochMs >= 0 &&
+             data.dayKey is string && data.dayKey.size() == 10 && data.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(adminId) &&
+                       incoming().keys().hasAll(['userId', 'grantedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'grantedBy', 'createdAt']) &&
+                       isValidAdminRecord(incoming(), adminId);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'zone', 'totalChecks', 'onTimeChecks', 'overdueChecks', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'role', 'zone', 'totalChecks', 'onTimeChecks', 'overdueChecks', 'lastActiveAt', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       (
+                         (request.auth.uid == userId && incoming().role == 'staff') ||
+                         isAdmin()
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == userId && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'zone', 'totalChecks', 'onTimeChecks', 'overdueChecks', 'lastActiveAt', 'updatedAt'])) ||
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'zone', 'totalChecks', 'onTimeChecks', 'overdueChecks', 'lastActiveAt', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /plants/{plantId} {
+      allow get: if isSignedIn() &&
+                    isValidId(plantId) &&
+                    (existing().ownerId == request.auth.uid || existing().assignedUserId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.assignedUserId == request.auth.uid || resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(plantId) &&
+                       isValidPlant(incoming()) &&
+                       incoming().keys().hasAll(['ownerId', 'assignedUserId', 'assignedUserName', 'barcode', 'name', 'species', 'zone', 'careIntervalHours', 'checklistTemplates', 'nextDueAtEpochMs', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'assignedUserId', 'assignedUserName', 'barcode', 'name', 'species', 'zone', 'careIntervalHours', 'checklistTemplates', 'nextDueAtEpochMs', 'status', 'lastCheckedAt', 'lastCheckedByUid', 'lastCheckedByName', 'notes', 'createdAt', 'updatedAt']) &&
+                       ((incoming().ownerId == request.auth.uid && incoming().assignedUserId == request.auth.uid) || isAdmin());
+
+      allow update: if isSignedIn() &&
+                       isValidId(plantId) &&
+                       isValidPlant(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         ((existing().ownerId == request.auth.uid || isAdmin()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['assignedUserId', 'assignedUserName', 'barcode', 'name', 'species', 'zone', 'careIntervalHours', 'checklistTemplates', 'nextDueAtEpochMs', 'status', 'lastCheckedAt', 'lastCheckedByUid', 'lastCheckedByName', 'notes', 'updatedAt'])) ||
+                         (existing().assignedUserId == request.auth.uid &&
+                           incoming().assignedUserId == existing().assignedUserId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['nextDueAtEpochMs', 'status', 'lastCheckedAt', 'lastCheckedByUid', 'lastCheckedByName', 'notes', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(plantId) &&
+                       (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /check_logs/{logId} {
+      allow get: if isSignedIn() &&
+                    isValidId(logId) &&
+                    (existing().employeeId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.employeeId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(logId) &&
+                       isValidCheckLog(incoming()) &&
+                       incoming().employeeId == request.auth.uid &&
+                       incoming().keys().hasAll(['plantId', 'plantName', 'plantBarcode', 'plantZone', 'employeeId', 'employeeName', 'completedTasks', 'totalTasksCount', 'completedTasksCount', 'conditionStatus', 'wasOverdue', 'checkedAtEpochMs', 'dayKey', 'createdAt']) &&
+                       incoming().keys().hasOnly(['plantId', 'plantName', 'plantBarcode', 'plantZone', 'employeeId', 'employeeName', 'completedTasks', 'totalTasksCount', 'completedTasksCount', 'conditionStatus', 'wasOverdue', 'notes', 'checkedAtEpochMs', 'dayKey', 'createdAt']) &&
+                       exists(/databases/$(database)/documents/plants/$(incoming().plantId));
+
+      allow update: if isAdmin() &&
+                       isValidId(logId) &&
+                       isValidCheckLog(incoming()) &&
+                       incoming().plantId == existing().plantId &&
+                       incoming().employeeId == existing().employeeId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['conditionStatus', 'notes', 'completedTasks', 'completedTasksCount']);
+
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+  }
+}
